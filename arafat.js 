@@ -1,0 +1,420 @@
+(function() {
+    'use strict';
+
+    console.log('[FT AUTH BYPASS] Loading...');
+
+    // ===== কনফিগারেশন =====
+    var TARGET_URL = 'https://aincrad.decryptvpn.xyz/getkey';
+    var COUNTDOWN_SECONDS = 30;
+
+    // ===== মেনু =====
+    function showMenu() {
+        if (document.getElementById('ft-auth-menu')) return;
+        var menu = document.createElement('div');
+        menu.id = 'ft-auth-menu';
+        menu.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;animation:ftFade 0.3s;';
+
+        menu.innerHTML = `
+            <div style="background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);padding:35px 25px;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,0.8);text-align:center;max-width:380px;width:90%;border:2px solid #e94560;">
+                <div style="font-size:48px;margin-bottom:5px;">⚡</div>
+                <div style="color:#e94560;font-size:24px;font-weight:900;letter-spacing:3px;text-transform:uppercase;margin-bottom:3px;">FT AUTH BYPASS</div>
+                <div style="color:rgba(255,255,255,0.35);font-size:10px;letter-spacing:2px;margin-bottom:15px;border-bottom:1px solid rgba(233,69,96,0.3);padding-bottom:10px;">──── v5.0 | AUTHORIZED PENTEST ────</div>
+                
+                <div style="background:rgba(0,210,255,0.08);border:1px solid rgba(0,210,255,0.2);border-radius:10px;padding:12px;margin-bottom:15px;">
+                    <div style="color:#00d2ff;font-size:12px;font-weight:bold;margin-bottom:5px;">🎯 TARGET</div>
+                    <div style="color:rgba(255,255,255,0.7);font-size:11px;word-break:break-all;">${TARGET_URL}</div>
+                </div>
+                
+                <div style="color:#a0a0b0;font-size:12px;margin-bottom:15px;line-height:1.5;">
+                    Bypass: <strong style="color:#ffd700;">6 Ads × 10s</strong> → Direct Key Page<br>
+                    Method: Redirect Chain Interception
+                </div>
+                
+                <button id="ft-start-btn" style="background:linear-gradient(135deg,#e94560,#c23152);color:white;border:none;padding:14px 40px;font-size:16px;font-weight:bold;border-radius:50px;cursor:pointer;box-shadow:0 8px 25px rgba(233,69,96,0.4);width:100%;max-width:260px;transition:0.3s;">⚡ START BYPASS</button>
+                <div style="color:rgba(255,255,255,0.25);font-size:10px;margin-top:10px;">${COUNTDOWN_SECONDS}s countdown → automatic redirect</div>
+            </div>
+            <style>@keyframes ftFade{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}</style>`;
+        document.body.appendChild(menu);
+        document.getElementById('ft-start-btn').onclick = startCountdown;
+    }
+
+    // ===== কাউন্টডাউন =====
+    var countdownInterval = null;
+    var bypassStarted = false;
+    var finalUrl = null;
+    var capturedRedirects = [];
+    var redirectCount = 0;
+
+    function startCountdown() {
+        if (bypassStarted) return;
+        bypassStarted = true;
+        
+        var menu = document.getElementById('ft-auth-menu');
+        var remaining = COUNTDOWN_SECONDS;
+        
+        menu.innerHTML = `
+            <div style="background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);padding:35px 25px;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,0.8);text-align:center;max-width:380px;width:90%;border:2px solid #00d2ff;">
+                <div style="font-size:48px;margin-bottom:5px;">⏳</div>
+                <div style="color:#00d2ff;font-size:20px;font-weight:900;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px;">BYPASS IN PROGRESS</div>
+                <div style="color:rgba(255,255,255,0.35);font-size:10px;letter-spacing:2px;margin-bottom:10px;border-bottom:1px solid rgba(0,210,255,0.3);padding-bottom:8px;">──── INTERCEPTING 6 ADS ────</div>
+                
+                <div id="ft-timer" style="font-size:72px;font-weight:900;color:#00d2ff;margin:5px 0;text-shadow:0 0 30px rgba(0,210,255,0.3);">${COUNTDOWN_SECONDS}</div>
+                <div id="ft-status" style="color:#ffd700;font-size:12px;margin-bottom:10px;min-height:18px;">⏳ Waiting for redirect chain...</div>
+                
+                <div id="ft-redirect-log" style="background:rgba(0,0,0,0.4);border-radius:8px;padding:8px;margin-bottom:12px;max-height:60px;overflow-y:auto;font-size:10px;color:rgba(255,255,255,0.5);text-align:left;word-break:break-all;">
+                    <div style="color:rgba(255,255,255,0.3);font-size:9px;margin-bottom:4px;">📡 LIVE CAPTURE LOG</div>
+                    <div id="ft-log-content" style="font-family:monospace;">Waiting...</div>
+                </div>
+                
+                <div style="background:rgba(255,255,255,0.1);border-radius:10px;height:5px;overflow:hidden;">
+                    <div id="ft-progress" style="height:100%;width:0%;background:linear-gradient(90deg,#00d2ff,#3a7bd5);border-radius:10px;transition:width 1s linear;"></div>
+                </div>
+                <div style="color:rgba(255,255,255,0.25);font-size:9px;margin-top:8px;">Do not close — capturing key page URL</div>
+            </div>`;
+        
+        // বাইপাস ইঞ্জিন চালু
+        startBypassEngine();
+        
+        countdownInterval = setInterval(function() {
+            remaining--;
+            updateUI(remaining);
+            if (remaining <= 0) { 
+                clearInterval(countdownInterval); 
+                finishBypass();
+            }
+        }, 1000);
+    }
+
+    function updateUI(remaining) {
+        var t = document.getElementById('ft-timer');
+        var p = document.getElementById('ft-progress');
+        var status = document.getElementById('ft-status');
+        var log = document.getElementById('ft-log-content');
+        
+        if (t) { 
+            t.textContent = remaining; 
+            if (remaining <= 10) t.style.color = '#e94560'; 
+            else if (remaining <= 20) t.style.color = '#ffd700'; 
+        }
+        if (p) p.style.width = ((COUNTDOWN_SECONDS - remaining) / COUNTDOWN_SECONDS * 100) + '%';
+        
+        if (status) {
+            if (finalUrl) {
+                status.innerHTML = '✅ <strong style="color:#00ff88;">KEY PAGE CAPTURED!</strong>';
+            } else if (capturedRedirects.length > 0) {
+                status.innerHTML = '📡 Captured ' + capturedRedirects.length + ' redirects...';
+            } else {
+                status.innerHTML = '⏳ Monitoring...';
+            }
+        }
+        
+        if (log && capturedRedirects.length > 0) {
+            var last = capturedRedirects.slice(-3).join('<br>');
+            log.innerHTML = last;
+        }
+    }
+
+    // ===== ফিনিশ =====
+    function finishBypass() {
+        // সর্বশেষ চেষ্টা — captured redirects থেকে সেরাটা বের করি
+        if (!finalUrl) {
+            // aincrad.decryptvpn.xyz যুক্ত কোনো URL খুঁজি
+            for (var i = capturedRedirects.length - 1; i >= 0; i--) {
+                if (capturedRedirects[i].indexOf('aincrad.decryptvpn.xyz') !== -1 || 
+                    capturedRedirects[i].indexOf('decryptvpn.xyz') !== -1 ||
+                    capturedRedirects[i].indexOf('/getkey') !== -1) {
+                    finalUrl = capturedRedirects[i];
+                    break;
+                }
+            }
+        }
+        
+        // না পেলে fallback
+        if (!finalUrl) finalUrl = TARGET_URL;
+        
+        var menu = document.getElementById('ft-auth-menu');
+        if (!menu) return;
+        
+        menu.innerHTML = `
+            <div style="background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);padding:35px 25px;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,0.8);text-align:center;max-width:420px;width:90%;border:2px solid #00ff88;">
+                <div style="font-size:64px;margin-bottom:5px;">✅</div>
+                <div style="color:#00ff88;font-size:22px;font-weight:900;letter-spacing:2px;margin-bottom:3px;">BYPASS COMPLETE</div>
+                <div style="color:rgba(255,255,255,0.35);font-size:10px;margin-bottom:12px;border-bottom:1px solid rgba(0,255,136,0.3);padding-bottom:8px;">──── REDIRECTING TO KEY PAGE ────</div>
+                
+                <div style="background:rgba(0,0,0,0.4);border-radius:8px;padding:10px;margin-bottom:12px;word-break:break-all;">
+                    <div style="color:rgba(255,255,255,0.4);font-size:9px;margin-bottom:4px;">🔗 FINAL DESTINATION:</div>
+                    <div style="color:#00d2ff;font-size:13px;">${finalUrl}</div>
+                    <div style="color:rgba(255,255,255,0.3);font-size:9px;margin-top:5px;">Redirects captured: ${capturedRedirects.length}</div>
+                </div>
+                
+                <div style="color:#a0a0b0;font-size:12px;margin-bottom:10px;">6 ad steps bypassed!</div>
+                <div style="font-size:14px;color:#00ff88;">🔄 Redirecting in <span id="ft-redirect-count">3</span>s...</div>
+            </div>`;
+        
+        var sec = 3;
+        var ri = setInterval(function() {
+            sec--; 
+            var el = document.getElementById('ft-redirect-count'); 
+            if (el) el.textContent = sec;
+            if (sec <= 0) { 
+                clearInterval(ri); 
+                document.getElementById('ft-auth-menu').remove();
+                // ফাইনাল রিডাইরেক্ট
+                console.log('%c[FT] 🚀 Redirecting to:', 'color:#00ff88;font-size:16px;font-weight:bold', finalUrl);
+                window.location.href = finalUrl;
+            }
+        }, 1000);
+    }
+
+    // ===== বাইপাস ইঞ্জিন =====
+    var adDomains = [
+        'doubleclick.net','googleadservices.com','googlesyndication.com',
+        'popads.net','exoclick.com','propellerads.com','adsterra.com',
+        'adservice','adsrvr.org','adzerk.net','outbrain.com',
+        'taboola.com','cpmstar.com','popunder','exoclick'
+    ];
+
+    function isAd(u) { 
+        if (!u) return false; 
+        var l = u.toLowerCase(); 
+        for (var i = 0; i < adDomains.length; i++) { 
+            if (l.indexOf(adDomains[i]) !== -1) return true; 
+        } 
+        return false; 
+    }
+
+    function extractUrl(u) { 
+        if (!u) return null; 
+        var p = [
+            /[?&]url=([^&]+)/,/[?&]to=([^&]+)/,/[?&]redirect=([^&]+)/,
+            /[?&]dest=([^&]+)/,/[?&]target=([^&]+)/,/[?&]link=([^&]+)/,
+            /[?&]go=([^&]+)/,/[?&]next=([^&]+)/,/[?&]r=([^&]+)/,
+            /[?&]k=([^&]+)/
+        ]; 
+        for (var i = 0; i < p.length; i++) { 
+            var m = u.match(p[i]); 
+            if (m) { 
+                try { return decodeURIComponent(m[1]); } 
+                catch(e) { return m[1]; } 
+            } 
+        } 
+        return null; 
+    }
+
+    function isTarget(url) {
+        if (!url) return false;
+        var l = url.toLowerCase();
+        return (l.indexOf('aincrad.decryptvpn.xyz') !== -1 || 
+                l.indexOf('decryptvpn.xyz') !== -1 ||
+                l.indexOf('/getkey') !== -1 ||
+                l.indexOf('key=') !== -1);
+    }
+
+    function captureUrl(url, source) {
+        if (!url || typeof url !== 'string') return;
+        if (url === 'about:blank' || url === 'about:srcdoc') return;
+        
+        // ডুপ্লিকেট চেক
+        for (var i = 0; i < capturedRedirects.length; i++) {
+            if (capturedRedirects[i] === url) return;
+        }
+        
+        capturedRedirects.push(url);
+        redirectCount++;
+        console.log('[FT] 📍 #' + redirectCount + ' [' + source + ']:', url);
+        
+        // টার্গেট URL চিনি
+        if (isTarget(url)) {
+            finalUrl = url;
+            console.log('%c[FT] ✅ TARGET CAPTURED!', 'color:green;font-size:18px;font-weight:bold', url);
+            // সাথে সাথে redirect করি — কাউন্টডাউন শেষ হওয়ার অপেক্ষা না
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                finishBypass();
+            }
+        }
+        
+        // ভ্যালিড নন-অ্যাড URL
+        if (!finalUrl && url.indexOf('http') === 0 && !isAd(url) && 
+            url.indexOf('tarviral.com') === -1 && url.indexOf('doubleclick') === -1 &&
+            url.indexOf('googlead') === -1) {
+            // aincrad বা getkey থাকলে প্রাধান্য
+            if (url.indexOf('aincrad') !== -1 || url.indexOf('getkey') !== -1 || url.indexOf('decryptvpn') !== -1) {
+                finalUrl = url;
+            }
+        }
+    }
+
+    function startBypassEngine() {
+        console.log('[FT] Engine started');
+        
+        // ⏱ Timer bypass (3s-এর বেশি সব timer 1ms)
+        var ost = window.setTimeout; 
+        window.setTimeout = function(cb, d) { 
+            if (d > 3000 && d < 60000) return ost.call(window, cb, 1); 
+            return ost.call(window, cb, d); 
+        };
+        var osi = window.setInterval; 
+        window.setInterval = function(cb, d) { 
+            if (d > 3000 && d < 60000) return osi.call(window, cb, 1); 
+            return osi.call(window, cb, d); 
+        };
+
+        // 🌐 Fetch
+        var of = window.fetch; 
+        window.fetch = function(i) { 
+            return of.call(this, i).then(async function(r) { 
+                try { 
+                    var t = await r.clone().text(); 
+                    try { var j = JSON.parse(t); 
+                        if (j.url) captureUrl(j.url, 'fetch'); 
+                        if (j.redirect) captureUrl(j.redirect, 'fetch'); 
+                        if (j.link) captureUrl(j.link, 'fetch');
+                        if (j.destination) captureUrl(j.destination, 'fetch');
+                        if (j.key) captureUrl(j.key, 'fetch-key');
+                    } catch(e) {} 
+                    var m = t.match(/window\.location\s*=\s*['"]([^'"]+)['"]/) || 
+                            t.match(/location\.href\s*=\s*['"]([^'"]+)['"]/) ||
+                            t.match(/top\.location\s*=\s*['"]([^'"]+)['"]/) ||
+                            t.match(/window\.open\s*\(\s*['"]([^'"]+)['"]/);
+                    if (m) captureUrl(m[1], 'fetch-js'); 
+                } catch(e) {} 
+                return r; 
+            }); 
+        };
+
+        // 📡 XHR
+        var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send; 
+        XMLHttpRequest.prototype.open = function(m, u) { this._u = u; return xo.apply(this, arguments); }; 
+        XMLHttpRequest.prototype.send = function(b) { 
+            this.addEventListener('load', function() { 
+                try { 
+                    var t = this.responseText; 
+                    try { var j = JSON.parse(t); 
+                        if (j.url) captureUrl(j.url, 'xhr'); 
+                        if (j.redirect) captureUrl(j.redirect, 'xhr'); 
+                        if (j.link) captureUrl(j.link, 'xhr');
+                        if (j.destination) captureUrl(j.destination, 'xhr');
+                    } catch(e) {} 
+                    var m = t.match(/window\.location\s*=\s*['"]([^'"]+)['"]/) || t.match(/location\.href\s*=\s*['"]([^'"]+)['"]/);
+                    if (m) captureUrl(m[1], 'xhr-js'); 
+                    if (this._u) { var ex = extractUrl(this._u); if (ex) captureUrl(ex, 'xhr-ex'); } 
+                } catch(e) {} 
+            }); 
+            return xs.apply(this, arguments); 
+        };
+
+        // 🎯 Location
+        var ld = Object.getOwnPropertyDescriptor(Window.prototype, 'location'); 
+        Object.defineProperty(window, 'location', { 
+            set: function(u) { 
+                if (typeof u === 'string') { 
+                    captureUrl(u, 'loc'); 
+                    var ex = extractUrl(u); 
+                    if (ex) captureUrl(ex, 'loc-ex'); 
+                    if (!isAd(u)) return ld.set.call(this, u); 
+                } 
+            }, 
+            get: function() { return ld.get.call(this); }, 
+            configurable: true 
+        });
+
+        // 🪟 window.open
+        var ow = window.open;
+        window.open = function(u) { 
+            if (u) { 
+                captureUrl(u, 'open');
+                var ex = extractUrl(u); 
+                if (ex) captureUrl(ex, 'open-ex');
+            } 
+            return null; 
+        };
+
+        // 👆 Click interceptor
+        document.addEventListener('click', function(e) {
+            var t = e.target; 
+            while (t && t !== document) { 
+                if (t.tagName === 'A' && t.href) {
+                    captureUrl(t.href, 'click');
+                    if (isAd(t.href)) { e.preventDefault(); e.stopPropagation(); return false; }
+                } 
+                t = t.parentElement; 
+            }
+        }, true);
+
+        // 🤖 Auto-click সব relevant বাটনে
+        function autoClick() { 
+            var s = [
+                'a[href*="continue"]','a[href*="skip"]','a[href*="next"]',
+                'a[href*="goto"]','a[href*="getkey"]','a[href*="key"]',
+                'button:contains("Continue")','button:contains("Skip")',
+                'button:contains("Next")','button:contains("Continuar")',
+                'button:contains("Pular")','button:contains("Ir")',
+                'button:contains("Ir para")','button:contains("Abrir")',
+                '.skip-btn','.continue-btn','.next-step',
+                '#continue','#skip','#next','#getkey',
+                'a[href*="aincrad"]','a[href*="decryptvpn"]',
+                'a[href*="redirect"]','[onclick*="redirect"]',
+                '[onclick*="continue"]','[onclick*="skip"]',
+                'a[href*="visit"]'
+            ]; 
+            for (var i = 0; i < s.length; i++) { 
+                try {
+                    var e = document.querySelectorAll(s[i]); 
+                    for (var j = 0; j < e.length; j++) { 
+                        if (e[j].offsetParent !== null || e[j].style.display !== 'none') { 
+                            console.log('[FT] 🤖 Auto-click:', s[i]); 
+                            e[j].click(); 
+                        } 
+                    } 
+                } catch(ex) {}
+            } 
+        }
+        autoClick(); 
+        setInterval(autoClick, 200);
+
+        // 💾 Storage
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                var v = localStorage.getItem(localStorage.key(i));
+                if (v && typeof v === 'string' && v.indexOf('http') === 0) captureUrl(v, 'ls');
+            }
+            for (var i = 0; i < sessionStorage.length; i++) {
+                var v = sessionStorage.getItem(sessionStorage.key(i));
+                if (v && typeof v === 'string' && v.indexOf('http') === 0) captureUrl(v, 'ss');
+            }
+        } catch(e) {}
+
+        // 🔍 Current URL
+        var cu = window.location.href;
+        if (cu.indexOf('getkey') !== -1 || cu.indexOf('decryptvpn') !== -1) finalUrl = cu;
+        var ex = extractUrl(cu);
+        if (ex) captureUrl(ex, 'url-param');
+        if (window.location.hash) {
+            var h = window.location.hash.substring(1);
+            if (h.indexOf('http') === 0) captureUrl(h, 'hash');
+        }
+
+        // Fallback — 5s পরেও কিছু না পেলে সরাসরি টার্গেটে যাই
+        setTimeout(function() {
+            if (!finalUrl) {
+                console.log('[FT] Fallback: redirecting to target');
+                finalUrl = TARGET_URL;
+            }
+        }, 8000);
+    }
+
+    // ===== ইনিট =====
+    function init() {
+        if (document.getElementById('ft-auth-menu')) return;
+        showMenu();
+    }
+    
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        init();
+    } else {
+        window.addEventListener('load', init);
+        document.addEventListener('DOMContentLoaded', init);
+    }
+    setTimeout(init, 200);
+})();
